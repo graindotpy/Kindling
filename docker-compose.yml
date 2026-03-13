@@ -1,0 +1,13 @@
+version: "3.9"
+
+services:
+  epub-sender:
+    build: .
+    container_name: epub-sender
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    volumes:
+      - /path/to/your/epub-library:/library:ro
+    restart: unless-stopped

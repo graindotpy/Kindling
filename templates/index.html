@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <section class="card stats">
+        <div>
+            <strong>{{ total_books }}</strong> EPUB file(s) found
+        </div>
+        <div>
+            <strong>Library root:</strong> {{ library_root or "Not configured" }}
+        </div>
+        <div>
+            <strong>Last scan:</strong>
+            {% if last_scan_at %}
+                {{ last_scan_at.strftime("%Y-%m-%d %H:%M:%S UTC") }}
+            {% else %}
+                Not scanned yet
+            {% endif %}
+        </div>
+        <form method="post" action="{{ url_for('rescan') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="secondary-button">Rescan Library</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <form method="post" action="{{ url_for('send') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input id="book_path" name="book_path" type="hidden" required>
+
+            <div class="field">
+                <label for="recipient">Recipient</label>
+                <select id="recipient" name="recipient" required>
+                    <option value="">Choose a recipient</option>
+                    {% for recipient in allowed_recipients %}
+                        <option value="{{ recipient }}" {% if recipient == last_selected_recipient %}selected{% endif %}>
+                            {{ recipient }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="book-search">Search EPUBs</label>
+                {% if books %}
+                    <div
+                        class="combobox"
+                        data-combobox
+                        data-placeholder="Search by filename or path"
+                    >
+                        <input
+                            id="book-search"
+                            class="combobox-input"
+                            type="search"
+                            autocomplete="off"
+                            placeholder="Search by filename or path"
+                            role="combobox"
+                            aria-expanded="false"
+                            aria-controls="book-results"
+                            aria-autocomplete="list"
+                        >
+                        <div id="book-results" class="combobox-list" role="listbox"></div>
+                        <p class="field-hint">Start typing to search across every EPUB in the library and its subdirectories.</p>
+                    </div>
+                    <script id="book-options" type="application/json">
+                        {{ books|tojson }}
+                    </script>
+                {% else %}
+                    <p class="empty-state">No EPUB files were found in the current library scan.</p>
+                {% endif %}
+            </div>
+
+            <button type="submit" {% if not books or not allowed_recipients %}disabled{% endif %}>Send EPUB</button>
+        </form>
+    </section>
+{% endblock %}
+
+{% block extra_scripts %}
+    <script>
+        (() => {
+            const dataNode = document.getElementById("book-options");
+            const combobox = document.querySelector("[data-combobox]");
+            const hiddenInput = document.getElementById("book_path");
+            if (!dataNode || !combobox || !hiddenInput) {
+                return;
+            }
+
+            const books = JSON.parse(dataNode.textContent);
+            const input = combobox.querySelector(".combobox-input");
+            const list = combobox.querySelector(".combobox-list");
+            let selectedIndex = -1;
+            let visibleBooks = books.slice();
+
+            const escapeHtml = (value) =>
+                value
+                    .replaceAll("&", "&amp;")
+                    .replaceAll("<", "&lt;")
+                    .replaceAll(">", "&gt;")
+                    .replaceAll('"', "&quot;")
+                    .replaceAll("'", "&#39;");
+
+            const renderOptions = () => {
+                if (!input.value.trim()) {
+                    list.innerHTML = "";
+                    list.classList.remove("is-open");
+                    input.setAttribute("aria-expanded", "false");
+                    selectedIndex = -1;
+                    return;
+                }
+
+                if (!visibleBooks.length) {
+                    list.innerHTML = '<div class="combobox-empty">No matching EPUBs found.</div>';
+                    list.classList.add("is-open");
+                    input.setAttribute("aria-expanded", "true");
+                    selectedIndex = -1;
+                    return;
+                }
+
+                list.innerHTML = visibleBooks
+                    .map((book, index) => `
+                        <button
+                            type="button"
+                            class="combobox-option${index === selectedIndex ? " is-active" : ""}"
+                            data-index="${index}"
+                            role="option"
+                            aria-selected="${index === selectedIndex ? "true" : "false"}"
+                        >
+                            <span class="combobox-title">${escapeHtml(book.filename)}</span>
+                            <span class="combobox-meta">${escapeHtml(book.relative_path)}</span>
+                        </button>
+                    `)
+                    .join("");
+                list.classList.add("is-open");
+                input.setAttribute("aria-expanded", "true");
+            };
+
+            const applyFilter = () => {
+                const query = input.value.trim().toLowerCase();
+                visibleBooks = books
+                    .filter((book) => {
+                        if (!query) {
+                            return true;
+                        }
+                        return (
+                            book.filename.toLowerCase().includes(query) ||
+                            book.relative_path.toLowerCase().includes(query)
+                        );
+                    });
+                selectedIndex = visibleBooks.length ? 0 : -1;
+                renderOptions();
+            };
+
+            const selectBook = (book) => {
+                hiddenInput.value = book.relative_path;
+                input.value = book.relative_path;
+                list.classList.remove("is-open");
+                input.setAttribute("aria-expanded", "false");
+            };
+
+            input.addEventListener("input", () => {
+                hiddenInput.value = "";
+                applyFilter();
+            });
+            input.addEventListener("keydown", (event) => {
+                if (!input.value.trim()) {
+                    return;
+                }
+
+                if (!list.classList.contains("is-open") && ["ArrowDown", "ArrowUp"].includes(event.key)) {
+                    applyFilter();
+                    event.preventDefault();
+                    return;
+                }
+
+                if (event.key === "ArrowDown" && visibleBooks.length) {
+                    selectedIndex = Math.min(selectedIndex + 1, visibleBooks.length - 1);
+                    renderOptions();
+                    event.preventDefault();
+                } else if (event.key === "ArrowUp" && visibleBooks.length) {
+                    selectedIndex = Math.max(selectedIndex - 1, 0);
+                    renderOptions();
+                    event.preventDefault();
+                } else if (event.key === "Enter" && selectedIndex >= 0 && visibleBooks[selectedIndex]) {
+                    selectBook(visibleBooks[selectedIndex]);
+                    event.preventDefault();
+                } else if (event.key === "Escape") {
+                    list.classList.remove("is-open");
+                    input.setAttribute("aria-expanded", "false");
+                }
+            });
+
+            list.addEventListener("click", (event) => {
+                const option = event.target.closest(".combobox-option");
+                if (!option) {
+                    return;
+                }
+                const book = visibleBooks[Number(option.dataset.index)];
+                if (book) {
+                    selectBook(book);
+                }
+            });
+
+            document.addEventListener("click", (event) => {
+                if (!combobox.contains(event.target)) {
+                    list.classList.remove("is-open");
+                    input.setAttribute("aria-expanded", "false");
+                }
+            });
+        })();
+    </script>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <section class="card">
+        <h2>Recipients</h2>
+        <p class="section-copy">Add approved email addresses that can receive EPUB deliveries.</p>
+
+        <form method="post" action="{{ url_for('create_recipient') }}" class="settings-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <div class="field">
+                <label for="recipient_email">Recipient email</label>
+                <input id="recipient_email" name="recipient_email" type="email" placeholder="kindle@example.com" required>
+            </div>
+
+            <button type="submit">Add Recipient</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>Approved recipients</h2>
+        {% if allowed_recipients %}
+            <div class="recipient-list">
+                {% for recipient in allowed_recipients %}
+                    <div class="recipient-item">
+                        <span>{{ recipient }}</span>
+                        <form method="post" action="{{ url_for('delete_recipient') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <input type="hidden" name="recipient" value="{{ recipient }}">
+                            <button type="submit" class="danger-button">Remove</button>
+                        </form>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="empty-state">No recipients have been added yet.</p>
+        {% endif %}
+    </section>
+{% endblock %}

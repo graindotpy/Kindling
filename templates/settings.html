@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <section class="card">
+        <h2>Settings</h2>
+        <p class="section-copy">Saved locally in {{ settings_path }} on this machine.</p>
+
+        <form method="post" action="{{ url_for('update_settings') }}" class="settings-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <div class="field">
+                <label for="library_root">Library root</label>
+                <input id="library_root" name="library_root" type="text" value="{{ settings_form.library_root }}" placeholder="C:/Users/yourname/Books">
+            </div>
+
+            <div class="settings-grid">
+                <div class="field">
+                    <label for="smtp_host">SMTP host</label>
+                    <input id="smtp_host" name="smtp_host" type="text" value="{{ settings_form.smtp_host }}" placeholder="smtp.example.com">
+                </div>
+
+                <div class="field">
+                    <label for="smtp_port">SMTP port</label>
+                    <input id="smtp_port" name="smtp_port" type="text" value="{{ settings_form.smtp_port }}" placeholder="587">
+                </div>
+            </div>
+
+            <div class="settings-grid">
+                <div class="field">
+                    <label for="smtp_username">SMTP username</label>
+                    <input id="smtp_username" name="smtp_username" type="text" value="{{ settings_form.smtp_username }}" autocomplete="username">
+                </div>
+
+                <div class="field">
+                    <label for="mail_from">From address</label>
+                    <input id="mail_from" name="mail_from" type="email" value="{{ settings_form.mail_from }}" placeholder="you@example.com">
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="smtp_password">SMTP password</label>
+                <input id="smtp_password" name="smtp_password" type="password" placeholder="{% if settings_form.has_smtp_password %}Leave blank to keep current password{% else %}Enter SMTP password{% endif %}" autocomplete="current-password">
+                {% if settings_form.has_smtp_password %}
+                    <label class="checkbox-field">
+                        <input type="checkbox" name="clear_smtp_password">
+                        <span>Clear the saved password</span>
+                    </label>
+                {% endif %}
+            </div>
+
+            <div class="settings-grid toggles">
+                <label class="checkbox-field">
+                    <input type="checkbox" name="smtp_use_tls" {% if settings_form.smtp_use_tls %}checked{% endif %}>
+                    <span>Use STARTTLS</span>
+                </label>
+                <label class="checkbox-field">
+                    <input type="checkbox" name="smtp_use_ssl" {% if settings_form.smtp_use_ssl %}checked{% endif %}>
+                    <span>Use SSL</span>
+                </label>
+            </div>
+
+            <button type="submit">Save Settings</button>
+        </form>
+    </section>
+{% endblock %}

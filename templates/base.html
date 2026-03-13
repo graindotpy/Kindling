@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>EPUB Sender</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <main class="page">
+        <header class="page-header">
+            <div class="brand-block">
+                <div>
+                    <h1>EPUB Sender</h1>
+                    <p class="subtitle">Scan your library, pick a file, and send it by email.</p>
+                </div>
+                <nav class="navbar" aria-label="Primary">
+                    <a href="{{ url_for('index') }}" class="nav-link {% if current_endpoint == 'index' %}is-active{% endif %}">Library</a>
+                    <div class="nav-group">
+                        <button type="button" class="nav-link nav-toggle {% if current_endpoint in ['settings_page', 'recipients_page'] %}is-active{% endif %}" aria-haspopup="true">
+                            Manage
+                        </button>
+                        <div class="submenu" role="menu">
+                            <a href="{{ url_for('settings_page') }}" class="submenu-link {% if current_endpoint == 'settings_page' %}is-active{% endif %}" role="menuitem">Settings</a>
+                            <a href="{{ url_for('recipients_page') }}" class="submenu-link {% if current_endpoint == 'recipients_page' %}is-active{% endif %}" role="menuitem">Recipients</a>
+                        </div>
+                    </div>
+                </nav>
+            </div>
+        </header>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <section class="flash-list">
+                    {% for category, message in messages %}
+                        <div class="flash flash-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </section>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>
